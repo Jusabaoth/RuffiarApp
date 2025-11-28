@@ -1,0 +1,173 @@
+from pygame import *
+
+width = 700
+height = 500
+window = display.set_mode((width, height))
+display.set_caption('Labirin')
+bg = transform.scale(image.load('angkasa.jpg'), (width, height))
+
+
+class GameSprite(sprite.Sprite):
+    def __init__(self, picture, w, h, x, y):
+        super().__init__()
+        self.image = transform.scale(image.load(picture), (w, h))
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+
+    def reset(self):
+        window.blit(self.image, (self.rect.x, self.rect.y))
+
+
+class Player(GameSprite):
+    def __init__(self, picture, w, h, x, y, x_speed, y_speed):
+        super().__init__(picture, w, h, x, y)
+        self.x_speed = x_speed
+        self.y_speed = y_speed
+
+    def update(self, barriers):
+        self.rect.x += self.x_speed
+        blocks_hit_list = sprite.spritecollide(self, barriers, False)
+        for block in blocks_hit_list:
+            if self.x_speed > 0:
+                self.rect.right = block.rect.left
+            elif self.x_speed < 0:
+                self.rect.left = block.rect.right
+            self.x_speed = 0
+
+        self.rect.y += self.y_speed
+        blocks_hit_list = sprite.spritecollide(self, barriers, False)
+        for block in blocks_hit_list:
+            if self.y_speed > 0:
+                self.rect.bottom = block.rect.top
+            elif self.y_speed < 0:
+                self.rect.top = block.rect.bottom
+            self.y_speed = 0
+
+    def fire(self):
+        bullet = Bullet('bullet.png', 20, 15, self.rect.right, self.rect.centery, 15)
+        bullets.add(bullet)        
+
+
+class Enemy(GameSprite):
+    direction = 'kiri'
+    def __init__(self, picture, w, h, x, y, speed):
+        super().__init__(picture, w, h, x, y)
+        self.speed = speed
+
+    def update(self):
+        if self.rect.x <= 470:
+            self.direction = 'kanan'
+        if self.rect.x >= width - 85:
+            self.direction = 'kiri'
+        if self.direction == 'kiri':
+            self.rect.x -= self.speed
+        else:
+            self.rect.x += self.speed
+
+#atas bawah
+class EnemyVertical(GameSprite):
+    direction = 'atas'
+    def __init__(self, picture, w, h, x, y, speed):
+        super().__init__(picture, w, h, x, y)
+        self.speed = speed
+
+    def update(self):
+        if self.rect.y <= 0:
+            self.direction = 'bawah'
+        if self.rect.y >= height - 100:
+            self.direction = 'atas'
+        if self.direction == 'atas':
+            self.rect.y -= self.speed
+        else:
+            self.rect.y += self.speed
+
+class Bullet(GameSprite):
+    def __init__(self, picture, w, h, x, y, speed):
+        super().__init__(picture, w, h, x, y)
+        self.speed = speed
+
+    def update(self):
+        self.rect.x += self.speed
+        #hilang di ujung layar
+        if self.rect.x > width+10:
+            self.kill()
+            
+        
+
+
+
+wall_1 = GameSprite('platform2_v.png', 100, 300, 300, 100)
+wall_2 = GameSprite('platform2.png', 150, 80, 160, 210)
+player = Player('hero.png', 80, 80, 5, 400, 0, 0)
+enemy = Enemy('cyborg.png', 80, 80, 600, 300, 3)
+enemy2 = EnemyVertical('cyborg.png', 80, 80, 400, 150, 6)
+enemy3 = EnemyVertical('cyborg.png', 80, 80, 485, 0, 6)
+final = GameSprite('pac-1.png', 80, 80, 600, 400)
+
+barriers = sprite.Group(wall_1, wall_2)
+enemies = sprite.Group(enemy, enemy2, enemy3)
+bullets = sprite.Group()
+
+font.init()
+font_big = font.SysFont('Arial', 60)
+win_text = font_big.render('ANDA MENANG!', True, (255, 215, 0))
+lose_text = font_big.render('GAME OVER', True, (255, 0, 0))
+
+run = True
+finish = False
+lose = False
+
+while run:
+    time.delay(50)
+    for e in event.get():
+        if e.type == QUIT:
+            run = False
+        elif e.type == KEYDOWN:
+            if e.key == K_UP:
+                player.y_speed = -5
+            elif e.key == K_DOWN:
+                player.y_speed = 5
+            elif e.key == K_RIGHT:
+                player.x_speed = 5
+            elif e.key == K_LEFT:
+                player.x_speed = -5
+            elif e.key == K_SPACE:
+                player.fire()
+
+        elif e.type == KEYUP:
+            if e.key in [K_UP, K_DOWN]:
+                player.y_speed = 0
+            elif e.key in [K_LEFT, K_RIGHT]:
+                player.x_speed = 0
+
+    if not finish and not lose:
+        window.blit(bg, (0, 0))
+        player.update(barriers)
+        player.reset()
+        final.reset()
+        barriers.draw(window)
+        enemies.draw(window)
+        enemies.update()
+        bullets.update()
+        bullets.draw(window)
+        sprite.groupcollide(bullets, barriers, True, False)
+        sprite.groupcollide(bullets, enemies, True, True)
+
+        if sprite.collide_rect(player, final):
+            finish = True
+        if sprite.spritecollide(player, enemies, False):
+            lose = True
+        
+
+
+
+    elif finish:
+        win_img = transform.scale(image.load('thumb.jpg'), (width,height)) 
+        window.blit(win_img, (0,0))
+
+    elif lose:
+        lose_img = transform.scale(image.load('game-over_1.png'), (width,height)) 
+        window.blit(lose_img, (0,0))
+
+    display.update()
